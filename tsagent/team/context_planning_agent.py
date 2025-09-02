@@ -63,17 +63,30 @@ def create_context_planning_agent(model_name="claude-3-5-sonnet-20241022", max_t
     else:
         # Use DashScope models
         api_key = os.getenv("DASHSCOPE_API_KEY")
-        model = OpenAIModel(
-            client_args={
-                "api_key": api_key,
-                "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1" 
-            },
-            model_id=f"{model_name}",
-            params={
-                "max_tokens": max_tokens,
-                "temperature": temperature,
-            }
-        )
+        if 'qwen' in model_name.lower():
+            model = OpenAIModel(
+                client_args={
+                    "api_key": api_key,
+                    "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1" 
+                },
+                model_id=f"{model_name}",
+                params={
+                    "max_tokens": max_tokens,
+                    "temperature": temperature,
+                }
+            )
+        elif 'deepseek' in model_name.lower():
+            model = ReformTextModel(
+                client_args={
+                    "api_key": api_key,
+                    "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1" 
+                },
+                model_id=f"openai/{model_name}",
+                params={
+                    "max_tokens": max_tokens,
+                    "temperature": temperature,
+                }
+            )
     # Streamlined system prompt for combined context analysis and planning
     system_prompt = """
     You are a context analysis and planning agent for ML competitions.

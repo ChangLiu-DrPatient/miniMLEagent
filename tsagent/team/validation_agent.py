@@ -46,18 +46,30 @@ def create_validation_agent(model_name="qwen-turbo-latest", max_tokens=8192, tem
     else:
         # Use DashScope models
         api_key = os.getenv("DASHSCOPE_API_KEY")
-        model = OpenAIModel(
-            client_args={
-                "api_key": api_key,
-                "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1" 
-            },
-            model_id=f"{model_name}",
-            params={
-                "max_tokens": max_tokens,
-                "temperature": temperature,
-            }
-        )
-
+        if 'qwen' in model_name.lower():
+            model = OpenAIModel(
+                client_args={
+                    "api_key": api_key,
+                    "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1" 
+                },
+                model_id=f"{model_name}",
+                params={
+                    "max_tokens": max_tokens,
+                    "temperature": temperature,
+                }
+            )
+        elif 'deepseek' in model_name.lower():
+            model = ReformTextModel(
+                client_args={
+                    "api_key": api_key,
+                    "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1" 
+                },
+                model_id=f"openai/{model_name}",
+                params={
+                    "max_tokens": max_tokens,
+                    "temperature": temperature,
+                }
+            )
 
     # Analysis-only system prompt (execution handled by manager)
     system_prompt = """

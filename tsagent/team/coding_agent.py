@@ -47,17 +47,30 @@ def create_coding_agent(model_name="qwen-turbo-latest", max_tokens=8192, tempera
     else:
         # Use DashScope models
         api_key = os.getenv("DASHSCOPE_API_KEY")
-        model = ReformTextModel(
-            client_args={
-                "api_key": api_key,
-                "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1" 
-            },
-            model_id=f"openai/{model_name}",
-            params={
-                "max_tokens": max_tokens,
-                "temperature": temperature,
-            }
-        )
+        if 'qwen' in model_name.lower():
+            model = OpenAIModel(
+                client_args={
+                    "api_key": api_key,
+                    "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1" 
+                },
+                model_id=f"{model_name}",
+                params={
+                    "max_tokens": max_tokens,
+                    "temperature": temperature,
+                }
+            )
+        elif 'deepseek' in model_name.lower():
+            model = ReformTextModel(
+                client_args={
+                    "api_key": api_key,
+                    "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1" 
+                },
+                model_id=f"openai/{model_name}",
+                params={
+                    "max_tokens": max_tokens,
+                    "temperature": temperature,
+                }
+            )
 
     # Enhanced system prompt that includes file writing capabilities
     system_prompt = """
