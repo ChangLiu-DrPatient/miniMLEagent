@@ -1,16 +1,42 @@
-from .team import *
 import os, logging, asyncio, sys
 import subprocess, json, time
-
+from strands.telemetry import StrandsTelemetry
+from opentelemetry.sdk.resources import Resource
+from opentelemetry.sdk.trace import TracerProvider as SDKTracerProvider
+from importlib.metadata import version
 # Bypass tool consent
 os.environ["BYPASS_TOOL_CONSENT"] = "true"
 
+# Import Strands modules (service name set dynamically in setup_telemetry)
+from .team import *
+class CustomStrandsTelemetry(StrandsTelemetry):
+    def __init__(
+        self,
+        service_name: str = "strands-agents",
+        tracer_provider: SDKTracerProvider | None = None,
+    ) -> None:
+        """Initialize with custom service name.
+        
+        Args:
+            service_name: Custom service name for OpenTelemetry
+            tracer_provider: Optional pre-configured tracer provider
+        """
+        # Create custom resource with the service name
+        self.resource = Resource.create({
+            "service.name": service_name,
+            "service.version": version("strands-agents"),
+            "telemetry.sdk.name": "opentelemetry",
+            "telemetry.sdk.language": "python",
+        })
+        
+        if tracer_provider:
+            self.tracer_provider = tracer_provider
+        else:
+            self._initialize_tracer()
 # OpenTelemetry setup
 def setup_telemetry():
     """Setup OpenTelemetry tracing based on environment variables"""
     try:
-        from strands.telemetry import StrandsTelemetry
-        
         # Check if telemetry is enabled
         # Environment variables from YAML booleans become strings like "True"/"False"
         enable_telemetry = os.getenv("ENABLE_TELEMETRY", "False").lower() in ("true", "1")
@@ -21,8 +47,16 @@ def setup_telemetry():
             
         print("Setting up OpenTelemetry tracing...")
         
-        # Initialize telemetry
-        strands_telemetry = StrandsTelemetry()
+        # Create dynamic service name
+        import datetime
+        timestamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+        base_service_name = os.getenv("OTEL_SERVICE_NAME", "tsagent")
+        dynamic_service_name = f"{base_service_name}-{timestamp}"
+        
+        print(f"Service name: {dynamic_service_name}")
+        
+        # Initialize telemetry and override resource
+        strands_telemetry = CustomStrandsTelemetry(service_name=dynamic_service_name)
         
         # Setup OTLP exporter if endpoint is provided
         otlp_endpoint = os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT")
