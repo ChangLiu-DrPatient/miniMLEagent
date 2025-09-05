@@ -87,7 +87,6 @@ def create_validation_agent(model_name="qwen-turbo-latest", max_tokens=8192, tem
         tools=[list_files], 
         system_prompt=system_prompt
     )
-    
     return agent
 
 

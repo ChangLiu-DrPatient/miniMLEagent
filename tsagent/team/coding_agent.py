@@ -131,7 +131,6 @@ def create_coding_agent(model_name="qwen-turbo-latest", max_tokens=8192, tempera
         tools=[list_files, file_read, file_write, editor, pip_install, pip_install_requirements], 
         system_prompt=system_prompt
     )
-    
     return agent
 
 

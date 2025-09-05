@@ -5,6 +5,51 @@ import subprocess, json, time
 # Bypass tool consent
 os.environ["BYPASS_TOOL_CONSENT"] = "true"
 
+# OpenTelemetry setup
+def setup_telemetry():
+    """Setup OpenTelemetry tracing based on environment variables"""
+    try:
+        from strands.telemetry import StrandsTelemetry
+        
+        # Check if telemetry is enabled
+        # Environment variables from YAML booleans become strings like "True"/"False"
+        enable_telemetry = os.getenv("ENABLE_TELEMETRY", "False").lower() in ("true", "1")
+        enable_console_tracing = os.getenv("ENABLE_CONSOLE_TRACING", "False").lower() in ("true", "1")
+        
+        if not enable_telemetry and not enable_console_tracing:
+            return None
+            
+        print("Setting up OpenTelemetry tracing...")
+        
+        # Initialize telemetry
+        strands_telemetry = StrandsTelemetry()
+        
+        # Setup OTLP exporter if endpoint is provided
+        otlp_endpoint = os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT")
+        if otlp_endpoint and enable_telemetry:
+            print(f"Configuring OTLP export to: {otlp_endpoint}")
+            strands_telemetry.setup_otlp_exporter()
+            # Note: Metrics disabled as Jaeger doesn't support OTLP metrics endpoint
+            # strands_telemetry.setup_meter(enable_otlp_exporter=True)
+        
+        # Setup console exporter for development
+        if enable_console_tracing:
+            print("Enabling console trace output...")
+            strands_telemetry.setup_console_exporter()
+            if not otlp_endpoint:
+                strands_telemetry.setup_meter(enable_console_exporter=True)
+        
+        return strands_telemetry
+        
+    except ImportError:
+        print("Warning: OpenTelemetry dependencies not available. Install with: pip install 'strands-agents[otel]'")
+        return None
+    except Exception as e:
+        print(f"Warning: Failed to setup telemetry: {e}")
+        return None
+
+
+
 # Enables Strands debug log level
 DEBUG = False
 if DEBUG:
@@ -315,6 +360,9 @@ def main():
     kv_args = get_args_from_kv(sys.argv[1:])
     args = create_args_object(kv_args)
     
+    # Setup OpenTelemetry tracing
+    telemetry = setup_telemetry()
+    
     # Get environment variables for directory structure (AIDE-style)
     instructions_file = os.getenv("INSTRUCTIONS_FILE", "")
     competition_data_dir = "/home/data"  # Fixed like AIDE - competition data always at /home/data
@@ -347,12 +395,20 @@ def main():
     agent_dict["context_planning_agent"] = context_planning_agent
     prompt_dict["context_planning_agent"] = context_planning_agent_prompt
 
-    coding_agent = create_coding_agent(model_name=coding_model, max_tokens=getattr(args, 'agent.coding.max_tokens', args.max_tokens), temperature=args.temperature)
+    coding_agent = create_coding_agent(
+        model_name=coding_model, 
+        max_tokens=getattr(args, 'agent.coding.max_tokens', args.max_tokens), 
+        temperature=args.temperature
+    )
     coding_agent_prompt = get_coding_agent_prompt()
     agent_dict["coding_agent"] = coding_agent
     prompt_dict["coding_agent"] = coding_agent_prompt
 
-    validation_agent = create_validation_agent(model_name=validation_model, max_tokens=getattr(args, 'agent.validation.max_tokens', args.max_tokens), temperature=args.temperature)
+    validation_agent = create_validation_agent(
+        model_name=validation_model, 
+        max_tokens=getattr(args, 'agent.validation.max_tokens', args.max_tokens), 
+        temperature=args.temperature
+    )
     validation_agent_prompt = get_validation_agent_prompt()
     agent_dict["validation_agent"] = validation_agent
     prompt_dict["validation_agent"] = validation_agent_prompt

@@ -32,7 +32,6 @@ def create_context_planning_agent(model_name="claude-3-5-sonnet-20241022", max_t
         model_name (str): The model to use for the agent
         max_tokens (int): Maximum tokens for the model
         temperature (float): Temperature for the model
-        max_plans (int): Maximum number of plans to generate
         
     Returns:
         Agent: Configured combined context+planning agent
