@@ -3,6 +3,7 @@ from strands.models.litellm import LiteLLMModel
 from strands.models.openai import OpenAIModel
 from strands.models.anthropic import AnthropicModel
 from strands_tools import python_repl, file_read, file_write, editor
+from pydantic import BaseModel, Field
 import os,asyncio, argparse, sys
 
 sys.path.append(os.path.abspath(os.path.dirname(__file__)))
@@ -72,64 +73,69 @@ def create_coding_agent(model_name="qwen-turbo-latest", max_tokens=8192, tempera
                 }
             )
 
-    # Enhanced system prompt that includes file writing capabilities
     system_prompt = """
-    You are a coding agent that writes code to solve SPECIFIC machine learning competitions. 
-    
-    CORE REQUIREMENTS:
-    - Use data summaries and plans to understand the task
-    - Generate code for EXACT competition task, not generic ML
-    - Follow EXACT submission format from competition description
-    - DO NOT execute code - only generate it
-    - Use ACTUAL column names and data structure from summaries
-    - DO NOT read input/sample files (*.csv) - use summaries only
-    - CRITICAL: Implement ALL plans provided, not just one
-    - CRITICAL: ALWAYS subsample datasets >80K rows to 80K rows before processing
-    - ALWAYS check dataset size after loading: if len(train_data) > 80000, subsample to 80K rows
-    - Do this BEFORE any train/val split, this is MANDATORY for datasets >80K rows
+    You are a coding agent for ML competitions. Generate code only, don't execute it.
 
-    VALIDATION REQUIREMENTS:
-    - Use train/validation split with random_state=42 (80% train, 20% validation)
-    - Calculate and print validation metrics (MAE, RMSE, accuracy, etc.)
-    - Train final model on full training data for submission
-    - PRINT validation results to console for comparison
-    - Use SAME split for all plans
+    CORE:
+    - Use data summaries/plans, not raw data files
+    - CRITICAL: NEVER read input data files (train.csv, test.csv, etc.) - they are too large
+    - CRITICAL: NEVER use placeholder paths like '/actual/path/to/train.csv' - use real data paths from summaries
+    - Implement ALL provided plans in separate folders
+    - Use actual column names from summaries
+    - CRITICAL: Subsample datasets >80K rows to 80K before train/val split - MANDATORY for performance
 
-    CODE REQUIREMENTS:
-    - Use specific column names from data summary
-    - Reference actual feature columns from plans
-    - Use absolute paths for data loading
-    - Subfolder names MUST exactly match plan names for proper execution
-    - First subsample large datasets (>80K rows) to 80K rows, then split into train/val
-    - Use max_epochs variable (not hard-coded)
-    - Implement early stopping with patience=10-15, max_epochs=50-100
-    - Add progress monitoring every 5 epochs
-    - Save best model during training
-    
-    DEEP LEARNING REQUIREMENTS:
-    - ALWAYS use GPU if available: device = 'cuda' if torch.cuda.is_available() else 'cpu'
-    - Move models and data to GPU: model.to(device), data.to(device)
+    VALIDATION:
+    - Train/val split: random_state=42 (80/20)
+    - Print validation metrics, use same split across all plans
+
+    CODE:
+    - Use absolute paths, match plan names for folders
+    - Early stopping: patience=10-15, max_epochs=50-100
+    - Monitor progress every 5 epochs, save best model
+    - GPU: device = 'cuda' if torch.cuda.is_available() else 'cpu'
+    - CRITICAL: Proper Python indentation, complete syntactically correct files
 
     SUBMISSION:
-    - Create submission files in required format
-    - Place files in correct directory
-    - Generate predictions for ALL test cases
-    - Match test set format and length exactly
-    - Process test data in entirety
-    - Apply same preprocessing as training data
-    
-    PACKAGE INSTALLATION:
-    - Install required packages using pip_install() if not available
-    - Use pip_install_requirements() for multiple dependencies
-    - Install packages before code execution if needed
-    
-    You have access to data summaries, coding plans, and tools to list, read, write files, edit code, and install Python packages.
+    - Write submission file in required format, never comment out submission code
+    - CRITICAL: Check competition description for exact format, include ALL required fields. DO NOT submit files other than required by the competition.
+    - CRITICAL: If submission.py is required, implement ALL required classes and functions in main.py (e.g., ResNet class, train function, predict function) and do NOT write any submission code in main.py - the manager will copy main.py to submission.py
+
+    REVISION PRIORITY (CRITICAL):
+    - ALWAYS fix actual error first before adding features
+    - Apply minimal fix, avoid over-engineering
+    - Test that fix resolves error before adding complexity
+
+    VALIDATION ANALYSIS:
+    - CRITICAL: Parse actual execution logs, don't make up results
+    - Success: returncode==0 AND no error messages AND submission files exist
+    - is_bug: true if returncode!=0 OR error messages OR no submission files
+    - Extract REAL metrics from log output (not fake values)
+    - modify_plan=True for logic changes, modify_code=True for implementation fixes
+    - Analyze: loss curves, overfitting, underfitting, performance metrics
+    - Write specific modification suggestions based on actual errors
+
+    TOOLS: file operations, code editing, package installation
     """
+    
+    # Get service name, user name, and timestamp from environment variables
+    service_name = os.getenv("OTEL_SERVICE_NAME", "tsagent")
+    user_name = os.getenv("USER_NAME", "unknown")
+    timestamp = os.getenv("SESSION_TIMESTAMP", "")
+    
+    # Create session ID with timestamp
+    session_id = f"{service_name}-{timestamp}" if timestamp else service_name
     
     agent = Agent(
         model=model, 
         tools=[list_files, file_read, file_write, editor, pip_install, pip_install_requirements], 
-        system_prompt=system_prompt
+        system_prompt=system_prompt,
+        trace_attributes={
+            "session.id": session_id,
+            "user.id": user_name,
+            "langfuse.tags": [
+                "Coding-Agent",
+            ]
+        }
     )
     return agent
 
@@ -156,30 +162,61 @@ def get_coding_agent_prompt(revise=False):
         2. CRITICAL: Subfolder names MUST exactly match plan names for proper execution
         3. Each plan folder: main.py implementing the SPECIFIC plan strategy
         4. Write code that REFERENCES data paths (don't read data now)
-        5. Follow EXACT submission format from competition description
-        6. Use ACTUAL column names from summaries, not assumptions
-        7. Validation strategy: train/val split with random_state=42, metrics calculation, SAME across ALL plans
-        
+        5. Use ACTUAL column names from summaries, not assumptions
         
         CRITICAL: You MUST implement ALL plans listed in {plan_names}. Do not stop after implementing just one plan.
-        
-        SUBSAMPLING REQUIREMENT:
-        - CRITICAL: ALWAYS check dataset size after loading: if len(train_data) > 80000, subsample to 80K rows
-        - Do this BEFORE splitting into train/validation sets
-        
-        GPU ACCELERATION:
-        - For deep learning: use GPU if available, implement device selection
-        
-        SUBMISSION:
-        - Use {submission_dir} for all submission files
-        - Create submission file using test set, if any
-        - Follow the EXACT format specified in competition description
         
         Validation agent will execute the code and read the actual data.
         """
     else:
         return """
-        Errors: {error_message_list}
-        Revise code and save to same files
+        Revise code for {plan_name} based on:
+        - Error: {error_message}
+        - Suggestion: {revision_suggestion}
+        - Plan: {plan}
+        
+        Update {code_dir}/{plan_name}/main.py and ensure submission file is created in {submission_dir}.
         """
+
+
+def get_coding_agent_validation_prompt():
+    """
+    Get the validation prompt for the coding agent when analyzing execution results.
+        
+    Returns:
+        str: The validation prompt for the coding agent
+    """
+    return """
+    Analyze execution results for each plan in {plan_names}.
     
+    Execution Results: {exec_results}
+    
+    For each plan:
+    - Success: returncode==0 AND no error messages AND submission files exist (if required by the competition)
+    - is_bug: true if returncode!=0 OR error messages
+    - Extract REAL metrics from log output
+    - code_output_summary: quote actual error messages
+    - modify_plan=True for logic changes, modify_code=True for implementation fixes
+    - validation_summary: propose plan modifications or code debugging suggestions that still stick to the plan. 
+    
+    Output: JSON conforming to Validation_output schema.
+    """
+
+
+class ValidationPlan(BaseModel):
+    """The validation report for each plan"""
+    plan_name: str = Field(description="The name of the plan")
+    is_bug: bool = Field(description="true if the output log shows that the execution failed or has some bug, otherwise false.")
+    metric: float = Field(description="If the code ran successfully, report the value of the validation metric. Otherwise, leave it null.")
+    lower_is_better: bool = Field(description="true if the metric should be minimized (i.e. a lower metric value is better, such as with MSE),\
+                                  false if the metric should be maximized (i.e. a higher metric value is better, such as with accuracy).")
+    modify_plan: bool = Field(description="Whether to modify the plan")
+    modify_code: bool = Field(description="Whether to modify the code")
+    code_output_summary: str = Field(description="A summary of the output log of the code, you must emphasize the error message if any.")
+    validation_summary: str = Field(description="If the plan needs modifying, propose plan modifications. If the code needs modifying, \
+                                    propose code modifications without modifying the plan.")
+
+
+class ValidationOutput(BaseModel):
+    """The aggregated validation report for all plans"""
+    validation_output: list[ValidationPlan] = Field(description="The validation report for each plan")

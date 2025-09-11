@@ -93,13 +93,14 @@ def create_context_planning_agent(model_name="claude-3-5-sonnet-20241022", max_t
     TASK: Analyze competition data to generate data summary and 1-max_plans solution plans.
     
     CORE PLAN REQUIREMENTS:
-    - Generate 1-max_plans distinct, implementable plans
+    - Generate EXACTLY max_plans distinct, implementable plans (not more, not less)
     - Each plan must have unique strategy (deep learning, traditional ML, etc.)
     - Plan names MUST NOT contain spaces (use underscores or hyphens)
     - Plans MUST reference ACTUAL column names from data_summary.txt
     - All plans use same train/validation split (80/20, random_state=42)
     - Include validation metrics calculation and console output
     - Prefer PyTorch for deep learning, prioritize GPU usage
+    - Include submission file creation and placement in the plan
     
     DATA SUMMARY REQUIREMENTS:
     - Competition description summary from *.md/README files
@@ -111,10 +112,25 @@ def create_context_planning_agent(model_name="claude-3-5-sonnet-20241022", max_t
     Use tools to examine competition files and optionally search the internet for relevant informations and possible solution strategies.
     """
     
+    # Get service name, user name, and timestamp from environment variables
+    service_name = os.getenv("OTEL_SERVICE_NAME", "tsagent")
+    user_name = os.getenv("USER_NAME", "unknown")
+    timestamp = os.getenv("SESSION_TIMESTAMP", "")
+    
+    # Create session ID with timestamp
+    session_id = f"{service_name}-{timestamp}" if timestamp else service_name
+    
     agent = Agent(
         model=model, 
         tools=[list_files, file_read, file_write, http_request], 
-        system_prompt=system_prompt
+        system_prompt=system_prompt,
+        trace_attributes={
+            "session.id": session_id,
+            "user.id": user_name,
+            "langfuse.tags": [
+                "Context-Planning-Agent",
+            ]
+        }
     )
     return agent
 
@@ -139,18 +155,19 @@ def get_context_planning_agent_prompt(retrieve=False, revise=False):
            - Input format, target variable, submission format
            - List all input features, data types, column names, target variable name
         2. Internet search for relevant informations and possible solution strategies → internet_search_results.txt in "{logs_dir}" (≤550 words, include URLs)
-        3. Based on the above results, generate 1-{max_plans} concise coding plans (<150 words each). Each plan MUST address:
+        3. Based on the above results, generate EXACTLY {max_plans} concise coding plans (<150 words each). Each plan MUST address:
             A. Data processing approach (specify ACTUAL column names from data_summary.txt)
             B. Model implementation strategy  
             C. Validation strategy (train/val split with random_state=42, metrics calculation)
             D. Output format and submission file creation
-            E. Place submission files in {submission_dir}
+            E. Place what submission files in {submission_dir}
+
            CRITICAL: Plans MUST reference specific features identified in the Directory structure and Description summary
            CRITICAL: Plan names MUST NOT contain spaces (use underscores or hyphens)
            VALIDATION: All plans must use same split for fair comparison, include validation metrics
            DEEP LEARNING: If using neural networks, prefer PyTorch over TensorFlow
            GPU ACCELERATION: Deep learning plans must prioritize GPU usage for training acceleration
-        Output in JSON format  → plans.json in "{logs_dir}"
+        Output in JSON format
         
         MANDATORY: Use file_write tool for ALL files.
         READ ONLY: Small competition description files (*.md, README files, etc.)
@@ -165,18 +182,19 @@ def get_context_planning_agent_prompt(retrieve=False, revise=False):
            - ABSOLUTE paths to ALL input data files (train.csv, test.csv, etc.)
            - Input format, target variable, submission format
            - List all input features, data types, column names, target variable name
-        2. Generate 1-{max_plans} concise coding plans (<150 words each). Each plan MUST address:
+        2. Generate EXACTLY {max_plans} concise coding plans (<100 words each). Each plan MUST address:
             A. Data processing approach (specify ACTUAL column names from data_summary.txt)
             B. Model implementation strategy  
             C. Validation strategy (train/val split with random_state=42, metrics calculation, SAME across plans)
             D. Output format and submission file creation
-            E. Place submission files in {submission_dir}
+            E. Place what submission files in {submission_dir}
+
            CRITICAL: Plans MUST reference specific features identified in the Directory structure and Description summary
            CRITICAL: Plan names MUST NOT contain spaces (use underscores or hyphens)
            VALIDATION: All plans must use same split for fair comparison, include validation metrics
            DEEP LEARNING: If using neural networks, prefer PyTorch over TensorFlow
            GPU ACCELERATION: Deep learning plans must prioritize GPU usage for training acceleration
-        Output in JSON format  → plans.json in "{logs_dir}"
+        Output in JSON format
         
         MANDATORY: Use file_write tool for ALL files.
         READ ONLY: Small competition description files (*.md, README files, etc.)
@@ -184,6 +202,6 @@ def get_context_planning_agent_prompt(retrieve=False, revise=False):
         """
     else:
         return """
-        Error: "{error_message}"
-        Refine plans. Keep concise. Output in JSON.
+        Given the error message {error_message} and the revision suggestion {revision_suggestion},
+        Refine the solution plan for {plan_name}. Keep concise. Output in JSON.
         """

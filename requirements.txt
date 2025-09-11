@@ -4,7 +4,7 @@ strands-agents-builder
 omegaconf
 httpx>=0.28.1
 anthropic>=0.40.0
-
+langfuse>=3.0.0
 # Core data science and ML packages
 
 numpy>=1.26.2
