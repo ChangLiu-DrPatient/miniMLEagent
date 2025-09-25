@@ -178,7 +178,7 @@ Correct {plan_name} with the smallest possible change so it runs error-free and 
 
 def get_coding_agent_validation_prompt():
     return """
-    🔎 VALIDATION & LOG ANALYSIS
+    🔎 VALIDATION, LOG & FIDELITY ANALYSIS
 
 Analyze execution results for each plan in {plan_names}.
 
@@ -203,23 +203,19 @@ For each plan in {plan_names}, produce exactly one validation report entry.
   - If error occurred, quote the **exact error message with file + line number** (e.g., `File "submission.py", line 42: NameError`).  
   - If successful, summarize key outputs (metrics, training progress).  
 
-- validation_summary: targeted improvement suggestions.  
-  - Must point to the exact file and line(s) where fixes should be applied.  
+- validation_summary: targeted, line-specific improvement suggestions.  
+  - Must reference the **exact file and line(s)** where fixes or changes should be applied.  
   - If is_bug = true → propose atomic fixes at the exact location.  
-  - If not is_bug (over/underfitting, weak metrics) → propose specific hyperparameter/model changes.  
-  - If reference code is not empty:
-    - Always check **fidelity to reference code**:  
-        • For helper/utility files → verify import statements and usage at the relevant lines.  
-        • For template/scaffold files → check structure, functions, preprocessing, and I/O were preserved line by line.  
-        • For files labeled **translate** → importing them is a fidelity violation. Verify they are rewritten in the target framework.  
-        • If divergence exists, reference the mismatched section and propose corrections.  
-        • If fidelity to reference code was violated, set modify_code = True and propose fixes. 
-        • ALWAYS comment on the fidelity to reference code in the validation summary, whether it was violated or not.
+  - If not is_bug (over/underfitting, weak metrics) → propose specific hyperparameter/model changes at relevant lines.  
+  - If reference code is not empty (LLM-as-judge feature):  
+    • Always verify fidelity of the generated code to reference code.  
+    • If fidelity is violated, explicitly state where (file + line numbers) and propose fixes.  
+    • Always state explicitly whether fidelity was preserved or violated.  
   - Summary must be ≤5 sentences followed by a single markdown code block with the fix.
 
 4. 🔧 REVISION FLAGS
 - modify_plan = true if the plan's strategy/logic needs revision.  
-- modify_code = true if implementation errors, performance issues, or **reference code fidelity violations** require fixes.  
+- modify_code = true if implementation errors, performance issues, or **fidelity violations** require fixes as deemed by the LLM-as-judge feature.  
 
 📦 OUTPUT FORMAT
 Return valid JSON conforming exactly to this schema:  
@@ -242,14 +238,14 @@ Return valid JSON conforming exactly to this schema:
 ⚠️ CRITICAL:
 - One ValidationPlan per plan in {plan_names}.
 - No omissions or merges.
-- All summaries MUST reference **exact file + line numbers** when errors or fixes are suggested.
+- All summaries MUST reference **exact file + line numbers** when errors, fixes, or fidelity issues are described.
+- If reference code is not empty (LLM-as-judge feature):  
+    • Always verify fidelity of the generated code to reference code.  
+    • If fidelity is violated, explicitly state where (file + line numbers) and propose fixes.  
+    • Always state explicitly whether fidelity was preserved or violated.  
 - Do NOT add new features unless directly required to fix fidelity/performance.
-- If reference code is not empty: 
-    - ALWAYS check fidelity to reference code.
-    - ALWAYS comment on the fidelity to reference code in the validation summary.
-    - ALWAYS set modify_code = True if fidelity to reference code was violated.
-"""
-
+- Cite mismatched imports, missing rewrites, or altered structures by file + line numbers.
+    """
 
 
 class ValidationPlan(BaseModel):

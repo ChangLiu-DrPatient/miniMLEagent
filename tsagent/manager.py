@@ -632,6 +632,7 @@ def main():
 
     os.makedirs(logs_dir, exist_ok=True)
     os.makedirs(os.path.join(logs_dir, "exec_results"), exist_ok=True)
+    os.makedirs(os.path.join(logs_dir, "validation_output"), exist_ok=True)
     os.makedirs(code_dir, exist_ok=True)
     os.makedirs(submission_dir, exist_ok=True)
     

@@ -132,16 +132,17 @@ def get_context_planning_agent_prompt(retrieve=False, revise=False):
     """
     if retrieve:    
         return """
-Analyze "{competition_data_source}" directory recursively using **list_files** and **file_read**.
+Analyze ONLY "{competition_data_source}" directory recursively using **list_files** and **file_read**.
+
 
 1. Write data_summary.txt (≤200 words) in "{logs_dir}". Include:  
    - Competition description (from README/*.md).  
-   - Absolute paths to all input data files (.csv, .tsv, .parquet, .json).  
+   - Absolute paths to all input data files (.csv, .tsv, .parquet, .json) strictly UNDER "{competition_data_source}".  
    - MUST Use `file_read(mode="lines", start_line=0, end_line=5)` for datasets (.csv, .tsv) and `file_read(mode="view")` for description files (.md, .txt, README).  
    - Input format, target variable, expected submission format.  
    - Feature list with data types.  
    - Description of data/description files only (exclude code).  
-   - For reference code files (.py, .R, .cpp, .ipynb):   
+   - For reference code files (.py, .R, .cpp, .ipynb) strictly UNDER "{competition_data_source}":   
      • List absolute paths.  
      • Classify each with `usage = import | template | translate | unknown`.  
      • Add brief `notes` if classification is uncertain.
@@ -173,16 +174,17 @@ Analyze "{competition_data_source}" directory recursively using **list_files** a
 """
     elif not revise:
         return """
-Analyze "{competition_data_source}" directory recursively using **list_files** and **file_read**.
+Analyze ONLY "{competition_data_source}" directory recursively using **list_files** and **file_read**.
+
 
 1. Write data_summary.txt (≤200 words) in "{logs_dir}". Include:  
    - Competition description (from README/*.md).  
-   - Absolute paths to all input data files (.csv, .tsv, .parquet, .json).  
+   - Absolute paths to all input data files (.csv, .tsv, .parquet, .json) strictly UNDER "{competition_data_source}".  
    - MUST Use `file_read(mode="lines", start_line=0, end_line=5)` for datasets (.csv, .tsv) and `file_read(mode="view")` for description files (.md, .txt, README).  
    - Input format, target variable, expected submission format.  
    - Feature list with data types.  
    - Description of data/description files only (exclude code).  
-   - For reference code files (.py, .R, .cpp, .ipynb):  
+   - For reference code files (.py, .R, .cpp, .ipynb) strictly UNDER "{competition_data_source}":  
      • List absolute paths.  
      • Classify each with `usage = import | template | translate | unknown`.  
      • Add brief `notes` if classification is uncertain.
