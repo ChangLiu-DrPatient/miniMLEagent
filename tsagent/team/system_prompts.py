@@ -52,7 +52,7 @@ Analyze ONLY the provided competition directory (exactly `competition_data_sourc
 ---
 
 📂 FILE ACCESS RULES
-- MUST Use `file_read(mode="lines", start_line=0, end_line=5)` for datasets (.csv, .tsv).  
+- MUST Use `file_read(mode="lines", start_line=0, end_line=5)` for datasets (.csv, .tsv, .parquet, .json).  
 - Use `file_read(mode="view")` for description files (.md, .txt, README).  
 - 🚫 Forbidden: `file_read` on any code file (.py, .R, .cpp, .ipynb). Only list paths + usage.  
 - ❌ Never load full datasets.

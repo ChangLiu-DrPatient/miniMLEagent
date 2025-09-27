@@ -130,7 +130,7 @@ INPUTS:
    - Reference only actual column names from the data summary.
    - Be syntactically correct, consistently indented, runnable.
    - Include 80/20 train/val split (random_state=42), print metrics.
-   - Subsample >80K rows before splitting.
+   - Subsample data to 80K rows before splitting.
    - For deep learning: PyTorch only, device = "cuda" if available.
    - Always set random seeds for reproducibility.
 
