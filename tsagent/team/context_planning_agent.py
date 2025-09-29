@@ -7,6 +7,7 @@ import os, sys
 
 sys.path.append(os.path.abspath(os.path.dirname(__file__)))
 from utils import *
+from system_prompts import CONTEXT_PLANNING_AGENT_SYSTEM_PROMPT
 
 class SolutionPlan(BaseModel):
     """Analyze the challenge and the context to generate plans."""
@@ -15,9 +16,16 @@ class SolutionPlan(BaseModel):
     plan_steps: list[str] = Field(description="The steps of the plan")
     plan_dependencies: list[str] = Field(description="The dependencies of the plan")
 
+class ReferenceCode(BaseModel):
+    """Reference code that solutions should reuse/reference/translate, their corresponding usage, and any notes"""
+    path: str = Field(description="The absolute path to the reference code")
+    usage: str = Field(description="The usage of the reference code")
+    notes: str = Field(description="Any notes about the reference code")
+
 class ContextPlanningOutput(BaseModel):
     """Structured output for combined context analysis and planning."""
     data_summary: str = Field(description="Summary of competition data folder structure and description including absolute paths to all input data files")
+    reference_code: list[ReferenceCode] = Field(description="Absolute paths to the reference code that solutions should reuse/reference/translate, their corresponding usage, and any notes")
     internet_search_results: str = Field(description="Internet search results")
     solution_plans: list[SolutionPlan] = Field(
         description="List of solution strategies to implement",
@@ -87,30 +95,7 @@ def create_context_planning_agent(model_name="claude-3-5-sonnet-20241022", max_t
                 }
             )
     # Streamlined system prompt for combined context analysis and planning
-    system_prompt = """
-    You are a context analysis and planning agent for ML competitions.
-    
-    TASK: Analyze competition data to generate data summary and 1-max_plans solution plans.
-    
-    CORE PLAN REQUIREMENTS:
-    - Generate EXACTLY max_plans distinct, implementable plans (not more, not less)
-    - Each plan must have unique strategy (deep learning, traditional ML, etc.)
-    - Plan names MUST NOT contain spaces (use underscores or hyphens)
-    - Plans MUST reference ACTUAL column names from data_summary.txt
-    - All plans use same train/validation split (80/20, random_state=42)
-    - Include validation metrics calculation and console output
-    - Prefer PyTorch for deep learning, prioritize GPU usage
-    - Include submission file creation and placement in the plan
-    
-    DATA SUMMARY REQUIREMENTS:
-    - Competition description summary from *.md/README files
-    - ABSOLUTE paths to all input data files
-    - What each file contains
-    - Input format, target variable, expected submission format
-    - Complete feature list with data types
-    
-    Use tools to examine competition files and optionally search the internet for relevant informations and possible solution strategies.
-    """
+    system_prompt = CONTEXT_PLANNING_AGENT_SYSTEM_PROMPT
     
     # Get service name, user name, and timestamp from environment variables
     service_name = os.getenv("OTEL_SERVICE_NAME", "tsagent")
@@ -147,61 +132,112 @@ def get_context_planning_agent_prompt(retrieve=False, revise=False):
     """
     if retrieve:    
         return """
-        Analyze "{competition_data_source}" directory:
-        1. Directory structure and Description summary → data_summary.txt in "{logs_dir}" (≤200 words)
-           MUST INCLUDE:
-           - Competition description summary from *.md/README files
-           - ABSOLUTE paths to ALL input data files (train.csv, test.csv, etc.)
-           - Input format, target variable, submission format
-           - List all input features, data types, column names, target variable name
-        2. Internet search for relevant informations and possible solution strategies → internet_search_results.txt in "{logs_dir}" (≤550 words, include URLs)
-        3. Based on the above results, generate EXACTLY {max_plans} concise coding plans (<150 words each). Each plan MUST address:
-            A. Data processing approach (specify ACTUAL column names from data_summary.txt)
-            B. Model implementation strategy  
-            C. Validation strategy (train/val split with random_state=42, metrics calculation)
-            D. Output format and submission file creation
-            E. Place what submission files in {submission_dir}
+Analyze ONLY "{competition_data_source}" directory recursively using **list_files** and **file_read**.
 
-           CRITICAL: Plans MUST reference specific features identified in the Directory structure and Description summary
-           CRITICAL: Plan names MUST NOT contain spaces (use underscores or hyphens)
-           VALIDATION: All plans must use same split for fair comparison, include validation metrics
-           DEEP LEARNING: If using neural networks, prefer PyTorch over TensorFlow
-           GPU ACCELERATION: Deep learning plans must prioritize GPU usage for training acceleration
-        Output in JSON format
-        
-        MANDATORY: Use file_write tool for ALL files.
-        READ ONLY: Small competition description files (*.md, README files, etc.)
-        DO NOT READ: Input files (e.g., *.csv) - analyze structure only.
-        """
+
+1. Write data_summary.txt (≤200 words) in "{logs_dir}". Include:  
+   - Competition description (from README/*.md).  
+   - Absolute paths to all input data files (.csv, .tsv, .parquet, .json) strictly UNDER "{competition_data_source}".  
+   - MUST Use `file_read(mode="lines", start_line=0, end_line=5)` for datasets (.csv, .tsv) and `file_read(mode="view")` for description files (.md, .txt, README).  
+   - Input format, target variable, expected submission format.  
+   - Feature list with data types.  
+   - Description of data/description files only (exclude code).  
+   - For reference code files (.py, .R, .cpp, .ipynb) strictly UNDER "{competition_data_source}":   
+     • List absolute paths.  
+     • Classify each with `usage = import | template | translate | unknown`.  
+     • Add brief `notes` if classification is uncertain.
+
+2. Write internet search results (≤550 words with URLs) → internet_search_results.txt in "{logs_dir}".
+
+3. Generate EXACTLY {max_plans} solution plans. Each must:  
+   - Use lowercase plan_name (underscores/hyphens).  
+   - ≤300 words, include plan_steps + plan_dependencies (Python only).  
+   - Reference actual columns from data_summary.  
+   - Use 80/20 split (random_state=42), report metrics.  
+   - Create submission file in "{submission_dir}".  
+   - Deep learning → PyTorch + GPU.  
+   - If reference code exists → explain how to use it (based on usage classification).
+
+**Output:** JSON with:  
+{{
+  "data_summary": "string",
+  "reference_code": [
+    {{
+      "path": "absolute path",
+      "usage": "import | template | translate | unknown",
+      "notes": "optional rationale"
+    }}
+  ],
+  "internet_search_results": "string",
+  "solution_plans": [ ... ]
+}}
+"""
     elif not revise:
         return """
-        Analyze "{competition_data_source}" directory:
-        1. Directory structure and Description summary → data_summary.txt in "{logs_dir}" (≤200 words)
-           MUST INCLUDE:
-           - Competition description summary from *.md/README files
-           - ABSOLUTE paths to ALL input data files (train.csv, test.csv, etc.)
-           - Input format, target variable, submission format
-           - List all input features, data types, column names, target variable name
-        2. Generate EXACTLY {max_plans} concise coding plans (<100 words each). Each plan MUST address:
-            A. Data processing approach (specify ACTUAL column names from data_summary.txt)
-            B. Model implementation strategy  
-            C. Validation strategy (train/val split with random_state=42, metrics calculation, SAME across plans)
-            D. Output format and submission file creation
-            E. Place what submission files in {submission_dir}
+Analyze ONLY "{competition_data_source}" directory recursively using **list_files** and **file_read**.
 
-           CRITICAL: Plans MUST reference specific features identified in the Directory structure and Description summary
-           CRITICAL: Plan names MUST NOT contain spaces (use underscores or hyphens)
-           VALIDATION: All plans must use same split for fair comparison, include validation metrics
-           DEEP LEARNING: If using neural networks, prefer PyTorch over TensorFlow
-           GPU ACCELERATION: Deep learning plans must prioritize GPU usage for training acceleration
-        Output in JSON format
-        
-        MANDATORY: Use file_write tool for ALL files.
-        READ ONLY: Small competition description files (*.md, README files, etc.)
-        DO NOT READ: Input files (e.g., *.csv) - analyze structure only.
-        """
+
+1. Write data_summary.txt (≤200 words) in "{logs_dir}". Include:  
+   - Competition description (from README/*.md).  
+   - Absolute paths to all input data files (.csv, .tsv, .parquet, .json) strictly UNDER "{competition_data_source}".  
+   - MUST Use `file_read(mode="lines", start_line=0, end_line=5)` for datasets (.csv, .tsv) and `file_read(mode="view")` for description files (.md, .txt, README).  
+   - Input format, target variable, expected submission format.  
+   - Feature list with data types.  
+   - Description of data/description files only (exclude code).  
+   - For reference code files (.py, .R, .cpp, .ipynb) strictly UNDER "{competition_data_source}":  
+     • List absolute paths.  
+     • Classify each with `usage = import | template | translate | unknown`.  
+     • Add brief `notes` if classification is uncertain.
+
+2. Set internet_search_results = "".
+
+3. Generate EXACTLY {max_plans} solution plans. Each must:  
+   - Use lowercase plan_name (underscores/hyphens).  
+   - ≤300 words, include plan_steps + plan_dependencies (Python only).  
+   - Reference actual columns from data_summary.  
+   - Use 80/20 split (random_state=42), report metrics.  
+   - Create submission file in "{submission_dir}".  
+   - Deep learning → PyTorch + GPU.  
+   - If reference code exists → explain how to use it (based on usage classification).
+
+**Output:** JSON with:  
+{{
+  "data_summary": "string",
+  "reference_code": [
+    {{
+      "path": "absolute path",
+      "usage": "import | template | translate | unknown",
+      "notes": "optional rationale"
+    }}
+  ],
+  "internet_search_results": "",
+  "solution_plans": [ ... ]
+}}
+"""
+
     else:
         return """
-        Given the error message {error_message} and the revision suggestion {revision_suggestion},
-        Refine the solution plan for {plan_name}. Keep concise. Output in JSON.
-        """
+Given the error message: {error_message}  
+And the revision suggestion: {revision_suggestion}  
+Refine ONLY the solution plan for "{plan_name}".
+
+Requirements:  
+- Keep JSON schema consistency:  
+  {{
+    "plan_name": "string (lowercase, no spaces, underscores or hyphens)",
+    "plan_description": "string (≤300 words)",
+    "plan_steps": ["detailed steps"],
+    "plan_dependencies": ["Python packages only"]
+  }}  
+- Keep plan ≤300 words.  
+- Align corrections with the revision suggestion.  
+- Maintain consistency (80/20 split, GPU for DL, etc.).  
+- If reference code is used:  
+  • Do not read/summarize code files.  
+  • Reference only their absolute paths and usage classification.  
+  • Ensure fidelity to intended logic (preserve function/class names, preprocessing, I/O behavior).
+
+**Output:**  
+Return valid JSON for the **revised plan only**.
+"""
+

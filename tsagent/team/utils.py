@@ -1,5 +1,6 @@
 from strands.models.litellm import LiteLLMModel
 from strands import tool
+from glob import glob
 import os
 class ReformTextModel(LiteLLMModel):
     """LiteLLM model with DeepSeek-compatible message formatting."""
@@ -103,8 +104,17 @@ def letter_counter(word: str, letter: str) -> int:
 # Context agent custom tools:
 @tool
 def list_files(directory: str) -> list[str]:
-    """List all files in a directory"""
-    return os.listdir(directory)
+    """List all files in a directory recursively"""
+    try:
+        files = glob(f'{directory}/**/*', recursive=True)
+        file_path_list = []
+        for file_name in files:
+            if os.path.isfile(file_name):  # Only include actual files
+                file_path_list.append(os.path.abspath(file_name))
+        return file_path_list
+    except Exception as e:
+        print(f"Error listing files in {directory}: {e}")
+        return []
 
 # Validation agent custom tools:
 

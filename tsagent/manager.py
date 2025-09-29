@@ -158,16 +158,16 @@ def create_args_object(kv_args):
 
 # custom helper functions
 def run_plan(plan_name: str, code_dir: str, logs_dir: str, timeout: int):
-    """Execute {code_dir}/{plan_name}/main.py with cwd, capture logs and meta, return summary."""
+    """Execute {code_dir}/{plan_name}/submission.py with cwd, capture logs and meta, return summary."""
     plan_dir = os.path.join(code_dir, plan_name)
-    main_path = os.path.join(plan_dir, "main.py")
+    main_path = os.path.join(plan_dir, "submission.py")
     plan_log_dir = os.path.join(logs_dir, plan_name)
     os.makedirs(plan_log_dir, exist_ok=True)
     exec_results_path = os.path.join(plan_log_dir, "exec_results.json")
 
     summary = {"plan": plan_name, "exists": os.path.exists(main_path), "returncode": None, "duration_sec": None, "log": None, "submission_file_paths": []}
     if not os.path.exists(main_path):
-        summary["log"] = f"main.py not found at {main_path}\n"
+        summary["log"] = f"submission.py not found at {main_path}\n"
         # persist summary immediately for missing-script case
         with open(exec_results_path, "w") as f:
             json.dump(summary, f)
@@ -300,7 +300,7 @@ async def generate_intial_plans(context_planning_agent, retrieve, competition_da
     return context_planning_output
     
 
-async def generate_initial_code_and_execute(coding_agent, data_summary, plans, plan_names, code_dir, submission_dir, logs_dir, timeout):
+async def generate_initial_code_and_execute(coding_agent, data_summary, reference_code, plans, plan_names, code_dir, submission_dir, logs_dir, timeout):
     """
     Generate initial code for the coding agent and return the structured output
     """
@@ -308,6 +308,7 @@ async def generate_initial_code_and_execute(coding_agent, data_summary, plans, p
         data_summary=data_summary,
         plans=plans,
         plan_names=plan_names,
+        reference_code=reference_code,
         code_dir=code_dir,
         submission_dir=submission_dir
     )
@@ -464,6 +465,9 @@ async def revision(context_planning_agent, coding_agent, num_iters, plans, plan_
         exec_results_path = os.path.join(logs_dir, "exec_results", f"iter_{i+1}.json")
         with open(exec_results_path, "w") as f:
             json.dump(exec_results, f, indent=2)
+        validation_output_path = os.path.join(logs_dir, "validation_output", f"iter_{i+1}.json")
+        with open(validation_output_path, "w") as f:
+            json.dump(validation_output_dict, f, indent=2)
 
     return validation_output_dict, exec_results
 
@@ -482,10 +486,18 @@ async def run_workflow(model_dict, competition_data_source, submission_dir, logs
     # Extract context and plans from combined output
     data_summary = context_planning_output.data_summary
     plans_initial = context_planning_output.solution_plans
-    # Convert plans to the expected format for compatibility
+    reference_code = context_planning_output.reference_code
+    reference_code_paths = [x.path for x in reference_code]
+    # move the reference code to the code directory
     plan_names = []
     for i, plan in enumerate(plans_initial):
         plan_names.append(plan.plan_name)
+        os.makedirs(os.path.join(code_dir, plan.plan_name), exist_ok=True)
+
+    for path in reference_code_paths:
+        for plan_name in plan_names:
+            shutil.copy(path, os.path.join(code_dir, plan_name, os.path.basename(path)))
+    # Convert plans to the expected format for compatibility
     print("\n---------- Initial context summary and planning completed ----------")
 
 
@@ -495,6 +507,7 @@ async def run_workflow(model_dict, competition_data_source, submission_dir, logs
     timeout = min(getattr(args, 'exec.timeout', 300), 800)
     exec_results = await generate_initial_code_and_execute(coding_agent=coding_agent, 
                                                         data_summary=data_summary, 
+                                                        reference_code=reference_code,
                                                         plans=plans_initial, 
                                                         plan_names=plan_names, 
                                                         code_dir=code_dir, 
@@ -502,7 +515,6 @@ async def run_workflow(model_dict, competition_data_source, submission_dir, logs
                                                         logs_dir=logs_dir,
                                                         timeout=timeout)
     print("\n---------- Initial code and execution completed ----------")
-
 
     #! VALIDATION (using coding agent)
     print("\n---------- Generate initial validation report ----------")
@@ -530,12 +542,9 @@ async def run_workflow(model_dict, competition_data_source, submission_dir, logs
                                                           logs_dir=logs_dir, 
                                                           submission_dir=submission_dir,
                                                           timeout=timeout)
-    final_validation_output_path = os.path.join(logs_dir, "validation_output_final.json")
-    with open(final_validation_output_path, "w") as f:
-        json.dump(validation_output_dict, f, indent=2)
     print("\n---------- Revising completed ----------")
 
-    #! BEST PLAN IDENTIFICATIONand SUBMISSION
+    #! BEST PLAN IDENTIFICATION and SUBMISSION
     print("\n---------- Identifying best plan and moving submission files ----------")
     metric_lower_is_better = validation_output_dict["validation_output"][0]["lower_is_better"]
     # Build helper maps (assume metrics are floats)
@@ -623,6 +632,7 @@ def main():
 
     os.makedirs(logs_dir, exist_ok=True)
     os.makedirs(os.path.join(logs_dir, "exec_results"), exist_ok=True)
+    os.makedirs(os.path.join(logs_dir, "validation_output"), exist_ok=True)
     os.makedirs(code_dir, exist_ok=True)
     os.makedirs(submission_dir, exist_ok=True)
     
