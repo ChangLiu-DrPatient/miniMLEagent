@@ -50,6 +50,9 @@ export ANTHROPIC_API_KEY="your-anthropic-api-key"
 
 # For DashScope models
 export DASHSCOPE_API_KEY="your-dashscope-api-key"
+
+# For OpenRouter models
+export OPENROUTER_API_KEY="your-openrouter-api-key"
 ```
 
 ## 🎯 Usage

@@ -1,8 +1,6 @@
 from strands import Agent, tool
-from strands.models.litellm import LiteLLMModel
-from strands.models.openai import OpenAIModel
-from strands.models.anthropic import AnthropicModel
 from strands_tools import python_repl, file_read, file_write, editor
+from .model_factory import create_model
 from pydantic import BaseModel, Field
 import os,asyncio, argparse, sys
 
@@ -22,57 +20,7 @@ def create_coding_agent(model_name="qwen-turbo-latest", max_tokens=8192, tempera
     Returns:
         Agent: Configured coding agent
     """
-    # Determine which model provider to use based on model name
-    if 'gpt' in model_name.lower():
-        # Use OpenAI models
-        api_key = os.getenv("OPENAI_API_KEY")
-        model = OpenAIModel(
-            client_args={"api_key": api_key},
-            model_id=model_name,
-            params={
-                "max_completion_tokens": max_tokens,
-            } if 'gpt-5' in model_name else {
-                "max_tokens": max_tokens,
-                "temperature": temperature,
-            }
-        )
-    elif 'claude' in model_name.lower():
-        api_key = os.getenv("ANTHROPIC_API_KEY")
-        model = AnthropicModel(
-            client_args={"api_key": api_key},
-            model_id=model_name,
-            max_tokens=max_tokens,
-            params={
-                "temperature": temperature,
-            }
-        )
-    else:
-        # Use DashScope models
-        api_key = os.getenv("DASHSCOPE_API_KEY")
-        if 'qwen' in model_name.lower():
-            model = OpenAIModel(
-                client_args={
-                    "api_key": api_key,
-                    "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1" 
-                },
-                model_id=f"{model_name}",
-                params={
-                    "max_tokens": max_tokens,
-                    "temperature": temperature,
-                }
-            )
-        elif 'deepseek' in model_name.lower():
-            model = ReformTextModel(
-                client_args={
-                    "api_key": api_key,
-                    "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1" 
-                },
-                model_id=f"openai/{model_name}",
-                params={
-                    "max_tokens": max_tokens,
-                    "temperature": temperature,
-                }
-            )
+    model = create_model(model_name=model_name, max_tokens=max_tokens, temperature=temperature)
 
     system_prompt = CODING_AGENT_SYSTEM_PROMPT
     
