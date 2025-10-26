@@ -1,4 +1,4 @@
-strands-agents[litellm,openai,anthropic,otel]>=1.4.0
+strands-agents[litellm,openai,anthropic,otel]>=1.13.0
 strands-agents-tools
 strands-agents-builder
 omegaconf
@@ -14,12 +14,13 @@ scipy>=1.11.4
 
 # Deep learning frameworks
 torch>=2.2.0
+torchvision>=0.17.0
 tensorflow>=2.6.0
 
 # Time series specific packages
-statsmodels>=0.13.0
-tslearn>=0.5.0
-pyts>=0.12.0
+sktime>=0.21.0
+statsforecast>=1.7.0
+neuralforecast>=3.0.0
 
 # Gradient boosting and ensemble methods
 xgboost>=1.5.0
@@ -40,7 +41,11 @@ shap>=0.40.0
 pyarrow>=17.0.0
 fastparquet>=0.8.0
 
-# Additional useful packages from AIDE
+# Data preview package
+genson>=1.0.0
+humanize>=4.10.0
+
+# Additional useful packages
 h5py>=3.11.0
 transformers>=4.44.2
 pytorch-lightning>=2.4.0
