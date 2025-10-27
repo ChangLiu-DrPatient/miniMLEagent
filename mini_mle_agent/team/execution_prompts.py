@@ -1,7 +1,7 @@
 """
-Execution Prompts for AideStyleAgent
+Execution Prompts for miniMLEAgent
 
-This module contains all prompts used by the AideStyleAgent for various execution tasks.
+This module contains all prompts used by the miniMLEAgent for various execution tasks.
 These are not system prompts but rather task-specific prompts for code execution and formatting.
 """
 
