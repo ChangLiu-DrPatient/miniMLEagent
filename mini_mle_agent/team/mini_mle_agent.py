@@ -1,4 +1,6 @@
+import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -20,13 +22,13 @@ from execution_prompts import (
 from ..utils import code_revision, create_model, generate_data_preview
 
 
-class MiniMLEAgent:
+class miniMLEAgent:
     def __init__(
         self,
-        model_name="qwen-turbo-latest",
+        model_name="gpt-5-nano",
         max_tokens=8192,
         temperature=0.7,
-        refiner_config_path="refiner.yaml",
+        refiner_config_path=None,
         refiner_model_name="gemini/gemini-2.5-flash",
         competition_directory=None,
         code_dir=None,
@@ -93,7 +95,7 @@ class MiniMLEAgent:
         trace_attributes = {
             "session.id": session_id,
             "user.id": user_name,
-            "langfuse.tags": ["Aide-Style-Agent"],
+            "langfuse.tags": ["miniMLEAgent"],
         }
         return trace_attributes
 
@@ -167,6 +169,15 @@ class MiniMLEAgent:
         if self.iter_id == 0:
             # initial episodic memory
             self.episodic_memory += str(log)
+        # save thie log to the self.logs_dir/exec_results/ using json.dump
+        with open(
+            os.path.join(self.logs_dir, "exec_results", f"iter_{self.iter_id}.json"), "w"
+        ) as f:
+            json.dump(log, f, indent=2, ensure_ascii=False)
+        # save a copy of the code to self.logs_dir/code_history
+        shutil.copytree(
+            self.code_dir, os.path.join(self.logs_dir, "code_history", f"iter_{self.iter_id}")
+        )
         return log
 
     async def format_log_as_github_issue(self, log):

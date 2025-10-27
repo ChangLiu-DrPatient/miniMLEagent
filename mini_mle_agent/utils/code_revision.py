@@ -40,7 +40,7 @@ class SummarizingAgent(DefaultAgent):
 def code_revision(
     code_dir: str,
     config_path: str,
-    log_dir: str,
+    logs_dir: str,
     model_name: str,
     issue_prompt: str,
     iter_id: int,
@@ -55,32 +55,8 @@ def code_revision(
     exit_status, result = agent.run(issue_prompt)
     save_traj(
         agent,
-        Path(log_dir, f"code_revision_iter_{iter_id}.json"),
+        Path(logs_dir, f"refinement_logs/iter_{iter_id}.json"),
         exit_status=exit_status,
         result=result,
     )
     return agent.messages[-1]
-
-
-if __name__ == "__main__":
-    model_name = "gemini/gemini-2.5-flash"
-    config_path = (
-        "/home/changl8/TimeSeriesGym-research/agents/tsagent/"
-        "TimeSeriesAgent/mini_swe_agent/src/minisweagent/config/github_issue.yaml"
-    )
-    code_dir = (
-        "/home/changl8/TimeSeriesGym-research/runs/"
-        "2025-10-22T04-49-50-GMT_run-group_tsagent/"
-        "ventilator-pressure-prediction_4018139d-65f9-4de1-84f0-8867c8a26594/code"
-    )
-    log_dir = (
-        "/home/changl8/TimeSeriesGym-research/runs/"
-        "2025-10-22T04-49-50-GMT_run-group_tsagent/"
-        "ventilator-pressure-prediction_4018139d-65f9-4de1-84f0-8867c8a26594/logs"
-    )
-    issue_prompt = "Please use random forest instead of xgboost in submission.py."
-    iter_id = 0
-    message_history = code_revision(
-        code_dir, config_path, log_dir, model_name, issue_prompt, iter_id
-    )
-    # print(message_history[-1])

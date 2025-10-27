@@ -232,23 +232,27 @@ def main():
 
     os.makedirs(logs_dir, exist_ok=True)
     os.makedirs(os.path.join(logs_dir, "exec_results"), exist_ok=True)
-    os.makedirs(os.path.join(logs_dir, "validation_output"), exist_ok=True)
+    os.makedirs(os.path.join(logs_dir, "refinement_logs"), exist_ok=True)
+    os.makedirs(os.path.join(logs_dir, "code_history"), exist_ok=True)
     os.makedirs(code_dir, exist_ok=True)
     os.makedirs(submission_dir, exist_ok=True)
 
     # Initialize agent using configuration
-    aide_style_agent = miniMLEAgent(
+    agent = miniMLEAgent(
         model_name=getattr(args, "agent.model", "gpt-5-nano"),
         max_tokens=getattr(args, "agent.max_tokens", 8192),
         temperature=getattr(args, "agent.temperature", 0.7),
         refiner_model_name=getattr(args, "agent.refiner.model", "gemini/gemini-2.5-flash"),
+        refiner_config_path=os.path.abspath(
+            os.path.join(os.path.dirname(__file__), "team/refiner.yaml")
+        ),
         competition_directory=competition_data_dir,
         code_dir=code_dir,
         submission_dir=submission_dir,
         logs_dir=logs_dir,
         exec_timeout=getattr(args, "exec.timeout", 300),
     )
-    asyncio.run(run_workflow(aide_style_agent, getattr(args, "revision_max_steps", 2)))
+    asyncio.run(run_workflow(agent, getattr(args, "revision_max_steps", 2)))
 
 
 if __name__ == "__main__":

@@ -55,9 +55,8 @@ over explanation.
 # GitHub Issue Formatting Prompts
 GITHUB_FEATURE_REQUEST_PROMPT = """Please format this successful code execution \
 as a GitHub FEATURE REQUEST issue.
-
-The code executed successfully, so think of ways to improve it in terms of \
-validation performance and code quality, and format as a feature request.
+The code executed successfully, so you should improve it in order to further \
+increase the (test time) validation performance.
 
 Execution Log:
 - Return Code: {return_code} (SUCCESS)
@@ -79,14 +78,16 @@ Please format this as a GitHub FEATURE REQUEST with:
 0. Title starting with "🚀 Feature Request:" or "✨ Enhancement:"
 1. Summary of the challenge and the competition directory in 3-5 sentences
 2. Description of potential improvements based on the execution
-3. Suggested enhancements (performance, functionality, maintainability, etc.)
+3. Suggested enhancements to improve the validation performance
 4. Labels like "enhancement", "feature-request", "improvement"
 5. Clean markdown formatting
 6. The current validation metric and the lower_is_better flag
 
-Think creatively about how this code could be improved based on the output and \
-execution context, as well as what has already been tried before
-as described in the following summary {episodic_memory}."""
+Think creatively about how this code could be improved in terms of validation performance \
+(e.g. using more advanced models, model ensembling, use more features, use more data \
+under reasonable runtime, etc.) based on the output and execution context, \
+as well as what has already been tried before as described in the following summary \
+{episodic_memory}."""
 
 GITHUB_BUG_REPORT_PROMPT = """Please format this failed code execution as a GitHub BUG REPORT issue.
 
@@ -120,11 +121,16 @@ information {episodic_memory}"""
 
 # Episodic Memory Summary Prompt
 EPISODIC_MEMORY_UPDATE_PROMPT = """Please update the episodic memory: given the \
-previous episodic memory {prev_episodic},
-the current action of code revision {revision_summary}, and the execution results \
-{log},
+previous episodic memory,
+the current action of code revision, and the execution results, \
 In 200 words, please succinctly summarize what coding or code modifications have \
-been tried so far, and what are their results."""
+been tried so far, and what are their results.
+Previous episodic memory:
+{prev_episodic}
+Current action of code revision:
+{revision_summary}
+Execution results:
+{log}"""
 
 # Competition Analysis Prompts
 SUMMARIZE_COMPETITION_PROMPT = """{directory_preview}
