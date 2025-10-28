@@ -1,0 +1,24 @@
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "C4",  # flake8-comprehensions
+    "UP",  # pyupgrade
+    "B",   # flake8-bugbear
+    "RUF", # ruff-specific rules
+]
+ignore = [
+    "N801",  # Allow non-CapWords class names (e.g., miniMLEAgent)
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["mini_mle_agent", "mini_swe_agent"]
+
+[tool.black]
+line-length = 100

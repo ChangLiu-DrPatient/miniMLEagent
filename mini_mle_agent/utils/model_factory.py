@@ -1,6 +1,7 @@
 import os
-from strands.models.openai import OpenAIModel
+
 from strands.models.anthropic import AnthropicModel
+from strands.models.openai import OpenAIModel
 
 
 def create_model(model_name: str, max_tokens: int = 8192, temperature: float = 0.7):
@@ -15,7 +16,8 @@ def create_model(model_name: str, max_tokens: int = 8192, temperature: float = 0
     """
     model_lc = (model_name or "").lower()
 
-    # Prefer OpenRouter when key is present and model id includes a vendor prefix (e.g., x-ai/..., meta/..., mistralai/...)
+    # Prefer OpenRouter when key is present and model id includes a vendor prefix
+    # (e.g., x-ai/..., meta/..., mistralai/...)
     openrouter_key = os.getenv("OPENROUTER_API_KEY")
     if openrouter_key and "/" in (model_name or ""):
         client_args = {
@@ -34,10 +36,14 @@ def create_model(model_name: str, max_tokens: int = 8192, temperature: float = 0
     # OpenAI
     if "gpt" in model_lc:
         openai_key = os.getenv("OPENAI_API_KEY")
-        params = {"max_completion_tokens": max_tokens} if "gpt-5" in model_lc else {
-            "max_tokens": max_tokens,
-            "temperature": temperature,
-        }
+        params = (
+            {"max_completion_tokens": max_tokens}
+            if "gpt-5" in model_lc
+            else {
+                "max_tokens": max_tokens,
+                "temperature": temperature,
+            }
+        )
         return OpenAIModel(
             client_args={"api_key": openai_key},
             model_id=model_name,
@@ -64,7 +70,7 @@ def create_model(model_name: str, max_tokens: int = 8192, temperature: float = 0
             "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
         }
         # DeepSeek uses openai/{model} on compatible endpoints
-        model_id = (f"openai/{model_name}" if "deepseek" in model_lc else f"{model_name}")
+        model_id = f"openai/{model_name}" if "deepseek" in model_lc else f"{model_name}"
         return OpenAIModel(
             client_args=client_args,
             model_id=model_id,
@@ -98,5 +104,3 @@ def create_model(model_name: str, max_tokens: int = 8192, temperature: float = 0
             "temperature": temperature,
         },
     )
-
-

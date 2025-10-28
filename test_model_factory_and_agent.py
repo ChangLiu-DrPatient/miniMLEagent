@@ -1,10 +1,12 @@
 import os
+
 from dotenv import load_dotenv
-from tsagent.team.model_factory import create_model
-from strands import Agent, tool
 from pydantic import BaseModel, Field
+from strands import Agent, tool
+from tsagent.team.model_factory import create_model
 
 load_dotenv()
+
 
 @tool
 def repeat_text(text: str, times: int) -> str:
@@ -23,7 +25,7 @@ def build_agent(model_name) -> Agent:
         model=model,
         tools=[repeat_text],
         system_prompt="You are a helpful assistant. Use tools when asked.",
-        callback_handler=None
+        callback_handler=None,
     )
     return agent
 
@@ -35,14 +37,15 @@ def run_sync_tests():
     resp1 = agent("Say 'hello' in one word only")
     print("chat response:", str(resp1).rstrip("\n"))
 
-    resp2 = agent(
-        "Call repeat_text with text='ha' and times=3, return only the result"
-    )
+    resp2 = agent("Call repeat_text with text='ha' and times=3, return only the result")
     print("tool response:", str(resp2).rstrip("\n"))
 
     resp3 = agent.structured_output(
         EchoOutput,
-        "Return a structured output that conforms to the EchoOutput pydantic model with message='done'",
+        (
+            "Return a structured output that conforms to the EchoOutput "
+            "pydantic model with message='done'"
+        ),
     )
     assert isinstance(resp3, EchoOutput) and resp3.message == "done"
     print("pydantic response:", resp3.model_dump())
@@ -50,5 +53,3 @@ def run_sync_tests():
 
 if __name__ == "__main__":
     run_sync_tests()
-
-

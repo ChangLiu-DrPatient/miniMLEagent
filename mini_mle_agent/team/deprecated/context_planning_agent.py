@@ -1,71 +1,88 @@
-from strands import Agent, tool
-from strands_tools import file_read, file_write, http_request
-from .model_factory import create_model
+import os
+import sys
+
 from pydantic import BaseModel, Field
-import os, sys
+from strands import Agent
+from strands_tools import file_read, file_write, http_request
+
+from .model_factory import create_model
 
 sys.path.append(os.path.abspath(os.path.dirname(__file__)))
-from utils import *
 from system_prompts import CONTEXT_PLANNING_AGENT_SYSTEM_PROMPT
+from utils import *
+
 
 class SolutionPlan(BaseModel):
     """Analyze the challenge and the context to generate plans."""
-    plan_name: str = Field(description="The name of the plan (no spaces allowed, use underscores or hyphens)")
+
+    plan_name: str = Field(
+        description="The name of the plan (no spaces allowed, use underscores or hyphens)"
+    )
     plan_description: str = Field(description="The description of the plan")
     plan_steps: list[str] = Field(description="The steps of the plan")
     plan_dependencies: list[str] = Field(description="The dependencies of the plan")
 
+
 class ReferenceCode(BaseModel):
     """Reference code that solutions should reuse/reference/translate, their corresponding usage, and any notes"""
+
     path: str = Field(description="The absolute path to the reference code")
     usage: str = Field(description="The usage of the reference code")
     notes: str = Field(description="Any notes about the reference code")
 
+
 class ContextPlanningOutput(BaseModel):
     """Structured output for combined context analysis and planning."""
-    data_summary: str = Field(description="Summary of competition data folder structure and description including absolute paths to all input data files")
-    reference_code: list[ReferenceCode] = Field(description="Absolute paths to the reference code that solutions should reuse/reference/translate, their corresponding usage, and any notes")
+
+    data_summary: str = Field(
+        description="Summary of competition data folder structure and description including absolute paths to all input data files"
+    )
+    reference_code: list[ReferenceCode] = Field(
+        description="Absolute paths to the reference code that solutions should reuse/reference/translate, their corresponding usage, and any notes"
+    )
     internet_search_results: str = Field(description="Internet search results")
     solution_plans: list[SolutionPlan] = Field(
         description="List of solution strategies to implement",
     )
 
 
-def create_context_planning_agent(model_name="claude-3-5-sonnet-20241022", max_tokens=8192, temperature=0.7):
+def create_context_planning_agent(
+    model_name="claude-3-5-sonnet-20241022", max_tokens=8192, temperature=0.7
+):
     """
     Create a combined context and planning agent for analyzing competition data and generating solution plans.
-    
+
     Args:
         model_name (str): The model to use for the agent
         max_tokens (int): Maximum tokens for the model
         temperature (float): Temperature for the model
-        
+
     Returns:
         Agent: Configured combined context+planning agent
     """
     model = create_model(model_name=model_name, max_tokens=max_tokens, temperature=temperature)
     # Streamlined system prompt for combined context analysis and planning
     system_prompt = CONTEXT_PLANNING_AGENT_SYSTEM_PROMPT
-    
+
     # Get service name, user name, and timestamp from environment variables
     service_name = os.getenv("OTEL_SERVICE_NAME", "tsagent")
     user_name = os.getenv("USER_NAME", "unknown")
     timestamp = os.getenv("SESSION_TIMESTAMP", "")
-    
+
     # Create session ID with timestamp
     session_id = f"{service_name}-{timestamp}" if timestamp else service_name
-    
+
     agent = Agent(
-        model=model, 
-        tools=[list_files, file_read, file_write, http_request], 
+        model=model,
+        tools=[list_files, file_read, file_write, http_request],
         system_prompt=system_prompt,
         trace_attributes={
             "session.id": session_id,
             "user.id": user_name,
             "langfuse.tags": [
                 "Context-Planning-Agent",
-            ]
-        }
+            ],
+        },
     )
     return agent
 
@@ -73,42 +90,42 @@ def create_context_planning_agent(model_name="claude-3-5-sonnet-20241022", max_t
 def get_context_planning_agent_prompt(retrieve=False, revise=False):
     """
     Get the standard task message for the combined context+planning agent.
-    
+
     Args:
         retrieve (bool): Whether to retrieve information from the internet
-        
+
     Returns:
         str: The task message for the combined agent
     """
-    if retrieve:    
+    if retrieve:
         return """
 Analyze ONLY "{competition_data_source}" directory recursively using **list_files** and **file_read**.
 
 
-1. Write data_summary.txt (≤200 words) in "{logs_dir}". Include:  
-   - Competition description (from README/*.md).  
-   - Absolute paths to all input data files (.csv, .tsv, .parquet, .json) strictly UNDER "{competition_data_source}".  
-   - MUST Use `file_read(mode="lines", start_line=0, end_line=5)` for datasets (.csv, .tsv) and `file_read(mode="view")` for description files (.md, .txt, README).  
-   - Input format, target variable, expected submission format.  
-   - Feature list with data types.  
-   - Description of data/description files only (exclude code).  
-   - For reference code files (.py, .R, .cpp, .ipynb) strictly UNDER "{competition_data_source}":   
-     • List absolute paths.  
-     • Classify each with `usage = import | template | translate | unknown`.  
+1. Write data_summary.txt (≤200 words) in "{logs_dir}". Include:
+   - Competition description (from README/*.md).
+   - Absolute paths to all input data files (.csv, .tsv, .parquet, .json) strictly UNDER "{competition_data_source}".
+   - MUST Use `file_read(mode="lines", start_line=0, end_line=5)` for datasets (.csv, .tsv) and `file_read(mode="view")` for description files (.md, .txt, README).
+   - Input format, target variable, expected submission format.
+   - Feature list with data types.
+   - Description of data/description files only (exclude code).
+   - For reference code files (.py, .R, .cpp, .ipynb) strictly UNDER "{competition_data_source}":
+     • List absolute paths.
+     • Classify each with `usage = import | template | translate | unknown`.
      • Add brief `notes` if classification is uncertain.
 
 2. Write internet search results (≤550 words with URLs) → internet_search_results.txt in "{logs_dir}".
 
-3. Generate EXACTLY {max_plans} solution plans. Each must:  
-   - Use lowercase plan_name (underscores/hyphens).  
-   - ≤300 words, include plan_steps + plan_dependencies (Python only).  
-   - Reference actual columns from data_summary.  
-   - Use 80/20 split (random_state=42), report metrics.  
-   - Create submission file in "{submission_dir}".  
-   - Deep learning → PyTorch + GPU.  
+3. Generate EXACTLY {max_plans} solution plans. Each must:
+   - Use lowercase plan_name (underscores/hyphens).
+   - ≤300 words, include plan_steps + plan_dependencies (Python only).
+   - Reference actual columns from data_summary.
+   - Use 80/20 split (random_state=42), report metrics.
+   - Create submission file in "{submission_dir}".
+   - Deep learning → PyTorch + GPU.
    - If reference code exists → explain how to use it (based on usage classification).
 
-**Output:** JSON with:  
+**Output:** JSON with:
 {{
   "data_summary": "string",
   "reference_code": [
@@ -127,30 +144,30 @@ Analyze ONLY "{competition_data_source}" directory recursively using **list_file
 Analyze ONLY "{competition_data_source}" directory recursively using **list_files** and **file_read**.
 
 
-1. Write data_summary.txt (≤200 words) in "{logs_dir}". Include:  
-   - Competition description (from README/*.md).  
-   - Absolute paths to all input data files (.csv, .tsv, .parquet, .json) strictly UNDER "{competition_data_source}".  
-   - MUST Use `file_read(mode="lines", start_line=0, end_line=5)` for datasets (.csv, .tsv) and `file_read(mode="view")` for description files (.md, .txt, README).  
-   - Input format, target variable, expected submission format.  
-   - Feature list with data types.  
-   - Description of data/description files only (exclude code).  
-   - For reference code files (.py, .R, .cpp, .ipynb) strictly UNDER "{competition_data_source}":  
-     • List absolute paths.  
-     • Classify each with `usage = import | template | translate | unknown`.  
+1. Write data_summary.txt (≤200 words) in "{logs_dir}". Include:
+   - Competition description (from README/*.md).
+   - Absolute paths to all input data files (.csv, .tsv, .parquet, .json) strictly UNDER "{competition_data_source}".
+   - MUST Use `file_read(mode="lines", start_line=0, end_line=5)` for datasets (.csv, .tsv) and `file_read(mode="view")` for description files (.md, .txt, README).
+   - Input format, target variable, expected submission format.
+   - Feature list with data types.
+   - Description of data/description files only (exclude code).
+   - For reference code files (.py, .R, .cpp, .ipynb) strictly UNDER "{competition_data_source}":
+     • List absolute paths.
+     • Classify each with `usage = import | template | translate | unknown`.
      • Add brief `notes` if classification is uncertain.
 
 2. Set internet_search_results = "".
 
-3. Generate EXACTLY {max_plans} solution plans. Each must:  
-   - Use lowercase plan_name (underscores/hyphens).  
-   - ≤300 words, include plan_steps + plan_dependencies (Python only).  
-   - Reference actual columns from data_summary.  
-   - Use 80/20 split (random_state=42), report metrics.  
-   - Create submission file in "{submission_dir}".  
-   - Deep learning → PyTorch + GPU.  
+3. Generate EXACTLY {max_plans} solution plans. Each must:
+   - Use lowercase plan_name (underscores/hyphens).
+   - ≤300 words, include plan_steps + plan_dependencies (Python only).
+   - Reference actual columns from data_summary.
+   - Use 80/20 split (random_state=42), report metrics.
+   - Create submission file in "{submission_dir}".
+   - Deep learning → PyTorch + GPU.
    - If reference code exists → explain how to use it (based on usage classification).
 
-**Output:** JSON with:  
+**Output:** JSON with:
 {{
   "data_summary": "string",
   "reference_code": [
@@ -167,27 +184,26 @@ Analyze ONLY "{competition_data_source}" directory recursively using **list_file
 
     else:
         return """
-Given the error message: {error_message}  
-And the revision suggestion: {revision_suggestion}  
+Given the error message: {error_message}
+And the revision suggestion: {revision_suggestion}
 Refine ONLY the solution plan for "{plan_name}".
 
-Requirements:  
-- Keep JSON schema consistency:  
+Requirements:
+- Keep JSON schema consistency:
   {{
     "plan_name": "string (lowercase, no spaces, underscores or hyphens)",
     "plan_description": "string (≤300 words)",
     "plan_steps": ["detailed steps"],
     "plan_dependencies": ["Python packages only"]
-  }}  
-- Keep plan ≤300 words.  
-- Align corrections with the revision suggestion.  
-- Maintain consistency (80/20 split, GPU for DL, etc.).  
-- If reference code is used:  
-  • Do not read/summarize code files.  
-  • Reference only their absolute paths and usage classification.  
+  }}
+- Keep plan ≤300 words.
+- Align corrections with the revision suggestion.
+- Maintain consistency (80/20 split, GPU for DL, etc.).
+- If reference code is used:
+  • Do not read/summarize code files.
+  • Reference only their absolute paths and usage classification.
   • Ensure fidelity to intended logic (preserve function/class names, preprocessing, I/O behavior).
 
-**Output:**  
+**Output:**
 Return valid JSON for the **revised plan only**.
 """
-
