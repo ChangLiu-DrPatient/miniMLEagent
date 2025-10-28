@@ -1,6 +1,6 @@
 """
 Contains functions to manually generate a textual preview of some common file types
-(.csv, .json,..) for the agent.
+(.csv, .parquet, .json, etc.) for the agent.
 """
 
 import json
@@ -112,6 +112,61 @@ def preview_csv(p: Path, file_name: str, simple=True) -> str:
     return "\n".join(out)
 
 
+def preview_parquet(p: Path, file_name: str, simple=True) -> str:
+    """Generate a textual preview of a parquet file
+
+    Args:
+        p (Path): the path to the parquet file
+        file_name (str): the file name to use in the preview
+        simple (bool, optional): whether to use a simplified version of the preview.
+            Defaults to True.
+
+    Returns:
+        str: the textual preview
+    """
+    df = pd.read_parquet(p)
+
+    out = []
+
+    out.append(f"-> {file_name} has {df.shape[0]} rows and {df.shape[1]} columns.")
+
+    if simple:
+        cols = df.columns.tolist()
+        sel_cols = 15
+        cols_str = ", ".join(cols[:sel_cols])
+        res = f"The columns are: {cols_str}"
+        if len(cols) > sel_cols:
+            res += f"... and {len(cols)-sel_cols} more columns"
+        out.append(res)
+    else:
+        out.append("Here is some information about the columns:")
+        for col in sorted(df.columns):
+            dtype = df[col].dtype
+            name = f"{col} ({dtype})"
+
+            nan_count = df[col].isnull().sum()
+
+            if dtype == "bool":
+                v = df[col][df[col].notnull()].mean()
+                out.append(f"{name} is {v*100:.2f}% True, {100-v*100:.2f}% False")
+            elif df[col].nunique() < 10:
+                out.append(
+                    f"{name} has {df[col].nunique()} unique values: {df[col].unique().tolist()}"
+                )
+            elif is_numeric_dtype(df[col]):
+                out.append(
+                    f"{name} has range: {df[col].min():.2f} - {df[col].max():.2f}, "
+                    f"{nan_count} nan values"
+                )
+            elif dtype == "object":
+                out.append(
+                    f"{name} has {df[col].nunique()} unique values. "
+                    f"Some example values: {df[col].value_counts().head(4).index.tolist()}"
+                )
+
+    return "\n".join(out)
+
+
 def preview_json(p: Path, file_name: str):
     """Generate a textual preview of a json file using a generated json schema"""
     builder = SchemaBuilder()
@@ -138,6 +193,8 @@ def generate_data_preview(base_path, include_file_details=True, simple=False):
 
             if fn.suffix == ".csv":
                 data_files_contents[file_name] = preview_csv(fn, file_name, simple=simple)
+            elif fn.suffix == ".parquet":
+                data_files_contents[file_name] = preview_parquet(fn, file_name, simple=simple)
             elif fn.suffix == ".json":
                 data_files_contents[file_name] = preview_json(fn, file_name)
             elif fn.suffix in plaintext_files:

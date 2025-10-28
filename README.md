@@ -165,7 +165,6 @@ TimeSeriesAgent/
 │       ├── code_revision.py       # Code revision tool (mini-SWE-agent wrapper)
 │       ├── data_preview.py        # Data analysis and preview generation
 │       └── model_factory.py       # Model provider factory
-├── mini_swe_agent/                # Mini-SWE-agent for code revision
 ├── setup.py                       # Package configuration
 ├── requirements.txt               # Dependencies
 └── README.md                      # This file
@@ -250,19 +249,17 @@ The system generates comprehensive outputs:
 
 ## 🤖 Supported AI Models
 
-The system uses LiteLLM for unified model access:
-
 ### OpenAI
-- `gpt-4o`, `gpt-4o-mini`, `gpt-4-turbo`, `o1-mini`, `o1-preview`
+- `gpt-5`, `gpt-5-nano`, `gpt-4o`, `o3-mini`
 
 ### Anthropic
-- `claude-3-5-sonnet-20241022`, `claude-3-5-haiku-20241022`, `claude-3-opus-20240229`
+- `claude-sonnet-4-5-20250929`, `claude-haiku-4-5-20251001`, `claude-opus-4-1-20250805`
 
-### Google
-- `gemini/gemini-2.5-flash`, `gemini/gemini-1.5-pro`, `gemini/gemini-1.5-flash`
+### Google (only for refiner)
+- `gemini/gemini-2.5-flash`, `gemini/gemini-2.5-pro`
 
 ### Alibaba DashScope
-- `qwen-turbo-2025-04-28`, `qwen-plus`, `qwen-max`
+- `qwen-turbo`, `qwen-plus`, `qwen-max`
 
 ### OpenRouter
 - Various models via OpenRouter API
